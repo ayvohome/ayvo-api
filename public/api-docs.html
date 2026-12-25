@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Die API-Referenz des Ayvo KI-Hubs für Modelllisten und Chat-Antworten.">
+  <meta name="theme-color" content="#0d0e12">
+  <title>API-Referenz · Ayvo KI-Hub</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/api-docs.css">
+  <script src="/api-docs.js" defer></script>
+</head>
+<body>
+  <header class="docs-top">
+    <a class="docs-brand" href="/docs">
+      <img src="/logo.png" width="28" height="28" alt="">
+      <span class="wordmark chrome">AYVO</span>
+      <span>KI-Hub</span>
+    </a>
+    <a class="btn" href="/openapi.json" download>OpenAPI JSON</a>
+  </header>
+  <div class="docs-layout">
+    <nav class="docs-nav" aria-label="In dieser Referenz">
+      <a href="#start">Schnellstart</a>
+      <a href="#models">Modelle</a>
+      <a href="#chat">Chat</a>
+      <a href="#bilder">Bilder</a>
+      <a href="#discord">Discord-Zahlen</a>
+      <a href="#fehler">Fehlercodes</a>
+      <a href="#test">API testen</a>
+      <a href="https://chat.nexlolabs.eu/docs" target="_blank" rel="noopener noreferrer">Nexlo / Gry API</a>
+    </nav>
+    <main>
+      <section id="start" class="docs-intro">
+        <h1>Ayvo API-Referenz</h1>
+        <p>Sende eine Text- oder Bildanfrage über die OpenAI-kompatible Schnittstelle. Der Ayvo-Hub wählt das Profil und den Anbieter automatisch.</p>
+        <dl class="docs-config">
+          <div><dt>Basis-URL für SDKs</dt><dd><code id="api-base">/v1</code></dd></div>
+          <div><dt>Authentifizierung</dt><dd><code>Authorization: Bearer &lt;Hub-Schlüssel&gt;</code></dd></div>
+        </dl>
+        <p>Erstelle in der Verwaltung unter <strong>KI-Hub → Zugänge für Anwendungen</strong> einen Hub-Schlüssel und hinterlege ihn als <code>AYVO_HUB_KEY</code> in deiner Anwendung. Mit der Modellliste findest du die gültigen Modellnamen.</p>
+      </section>
+
+      <section id="models">
+        <h2>Modelle abrufen</h2>
+        <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/models</code></div>
+        <p>Unter <code>data</code> stehen die Ayvo-Profile. <code>available</code> zeigt, ob ein Ziel eingerichtet und aktiv ist.</p>
+        <dl class="docs-errors">
+          <dt>Ayvo Impuls</dt><dd>Einfache Fragen und kurze Aufgaben · <code>ayvo-impuls</code></dd>
+          <dt>Ayvo Fokus</dt><dd>Mittlere Aufgaben wie Vergleiche, Analysen und Code · <code>ayvo-fokus</code></dd>
+          <dt>Ayvo Atlas</dt><dd>Komplexe Aufgaben und langer Kontext · <code>ayvo-atlas</code></dd>
+          <dt>Ayvo Prisma</dt><dd>Bildgenerierung aus Text · <code>ayvo-prisma</code></dd>
+        </dl>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/models" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY"</code></pre>
+        </div>
+      </section>
+
+      <section id="chat">
+        <h2>Chat-Antwort erzeugen</h2>
+        <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/chat/completions</code></div>
+        <p>Sende JSON mit 1 bis 200 Nachrichten. Der Hub stuft die Anfrage anhand von Inhalt und Länge ein. Bei vorübergehenden Anbieterfehlern versucht er die nächste verfügbare höhere Stufe in der Reihenfolge Impuls, Fokus, Atlas.</p>
+        <p>Brauchst du JSON, sende <code>"response_format": {"type": "json_object"}</code> mit, oder <code>json_schema</code> mit deinem Schema. Dann ist <code>content</code> bei jedem Modell reines JSON. Liefert ein Modell trotzdem keins, bekommst du Status 502 mit <code>invalid_json</code> oder <code>json_truncated</code> statt einer unlesbaren Antwort. Plane für Anfragen mindestens 30 Sekunden Wartezeit ein.</p>
+        <p>Wenn dein SDK eine Modell-ID verlangt, verwende <code>ayvo-auto</code>. Das Feld <code>model</code> dient der Client-Kompatibilität. In der Antwort steht das tatsächlich genutzte Ayvo-Profil.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/chat/completions" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"Hallo!"}]}'</code></pre>
+        </div>
+        <p>Die Antwort steht in <code>choices[0].message.content</code>. Mit <code>stream: true</code> liefert der Hub die fertige Antwort als Server-Sent Events mit einem Textblock und <code>[DONE]</code>.</p>
+      </section>
+
+      <section id="bilder">
+        <h2>Bild erzeugen</h2>
+        <div class="docs-endpoint"><span class="docs-method is-post">POST</span><code>/v1/images/generations</code></div>
+        <p>Sende einen <code>prompt</code> an Ayvo Prisma. Mit <code>size</code>, <code>quality</code> und <code>output_format</code> kannst du die Ausgabe einstellen, sofern das Zielmodell die Werte unterstützt. Das Ergebnis enthält ein Bild in <code>data[0]</code>, in der Regel als <code>b64_json</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/images/generations" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"prompt":"Ein Leuchtturm im Nebel","size":"1024x1024"}'</code></pre>
+        </div>
+      </section>
+
+      <section id="discord">
+        <h2>Discord-Zahlen für Website und Shop</h2>
+        <p>Der Bot beantwortet, wie viele Mitglieder auf dem Discord-Server sind, wie viele online und wie viele gerade im Sprachkanal. Es gibt nur Zahlen, nie Namen oder Nachrichten. Der Bot fragt Discord höchstens alle 30 Sekunden, deine Anfragen belasten ihn nicht.</p>
+        <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/public/stats</code></div>
+        <p><strong>Ohne Schlüssel</strong>, mit CORS für alle Adressen, damit eine Website es direkt im Browser abrufen kann. Höchstens 60 Abrufe pro Minute und Adresse. Antwort: <code>members</code> (Mitglieder), <code>online</code> (gerade online, kann <code>null</code> sein), <code>voice</code> (Personen in Sprachkanälen), <code>updatedAt</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/public/stats"
+
+# {"members":1284,"online":212,"voice":6,"updatedAt":"2026-12-17T10:00:00.000Z"}</code></pre>
+        </div>
+        <p>Auf einer Website, zum Beispiel für den Satz „1.284 Mitglieder auf Discord“:</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>const s = await (await fetch('<span data-api-origin></span>/v1/public/stats')).json();
+document.querySelector('#mitglieder').textContent = s.members.toLocaleString('de-DE');</code></pre>
+        </div>
+        <div class="docs-endpoint"><span class="docs-method">GET</span><code>/v1/discord/stats</code></div>
+        <p>Mehr Zahlen, mit Schlüssel (Bereich <strong>Discord-Zahlen</strong> beim Anlegen des Zugangs in der Verwaltung). Zusätzlich: <code>server</code>, <code>voice.channels</code>, <code>boosts.count</code> und <code>boosts.tier</code>, <code>channels</code>, <code>roles</code>, <code>tickets.open</code> (offene Tickets), <code>betaTesters</code>. Gedacht für Server und Shop, nicht für den Browser, damit der Schlüssel nicht öffentlich wird. Ein KI-Schlüssel ohne diesen Bereich bekommt <code>403</code>.</p>
+        <div class="docs-code">
+          <button type="button" class="btn" data-copy hidden>Kopieren</button>
+          <pre tabindex="0"><code>curl "<span data-api-origin></span>/v1/discord/stats" \
+  -H "Authorization: Bearer $AYVO_HUB_KEY"</code></pre>
+        </div>
+      </section>
+
+      <section id="fehler">
+        <h2>Fehlercodes</h2>
+        <p>API-Fehler enthalten <code>error.message</code> und <code>error.code</code>.</p>
+        <dl class="docs-errors">
+          <dt>400</dt><dd>JSON oder Anfrage ist ungültig.</dd>
+          <dt>401</dt><dd>Hub-Schlüssel fehlt, ist ungültig oder gesperrt.</dd>
+          <dt>403</dt><dd>Der Schlüssel hat den nötigen Bereich nicht (zum Beispiel Discord-Zahlen).</dd>
+          <dt>404</dt><dd>Endpunkt oder Modell-ID ist unbekannt.</dd>
+          <dt>413 / 415</dt><dd>Anfrage ist zu groß oder hat einen anderen Medientyp als JSON.</dd>
+          <dt>429</dt><dd>Anfragelimit erreicht. Der Hub prüft bis zu 60 Anfragen pro Minute und das konfigurierte Tokenlimit des laufenden UTC-Monats.</dd>
+          <dt>502–504</dt><dd>Der Anbieter ist nicht erreichbar, meldet einen Fehler oder braucht einen gültigen Schlüssel.</dd>
+        </dl>
+      </section>
+
+      <section id="test">
+        <h2>API testen</h2>
+        <p>Der Test verwendet deinen Hub-Schlüssel für die Anfrage an diese Domain. Chat- und Bildanfragen zählen zum normalen Verbrauch.</p>
+        <form class="docs-form" id="api-test" method="post">
+          <label for="hub-key">Hub-Schlüssel</label>
+          <input id="hub-key" type="password" placeholder="ayhub_…" required autocomplete="off" spellcheck="false">
+          <label for="test-endpoint">Endpunkt</label>
+          <select id="test-endpoint">
+            <option value="chat">Chat-Antwort erzeugen</option>
+            <option value="images">Bild erzeugen</option>
+            <option value="models">Modelle abrufen</option>
+            <option value="pubstats">Discord-Zahlen (öffentlich)</option>
+            <option value="dcstats">Discord-Zahlen (mit Schlüssel)</option>
+          </select>
+          <label for="test-body">JSON für die Anfrage</label>
+          <textarea id="test-body" rows="7" spellcheck="false">{
+  "messages": [
+    { "role": "user", "content": "Hallo!" }
+  ]
+}</textarea>
+          <div class="docs-actions">
+            <button type="submit" class="btn docs-primary" disabled>Anfrage senden</button>
+          </div>
+          <p id="test-status" role="status"></p>
+          <img id="test-image" alt="Ergebnis der Bildgenerierung" hidden>
+          <pre id="test-output" tabindex="0" aria-label="API-Antwort" hidden></pre>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
